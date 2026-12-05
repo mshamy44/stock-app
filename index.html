@@ -93,7 +93,8 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
 <script>
 /* ====== الإعدادات ====== */
 const CONFIG = {
-  API_URL: 'https://n8n-shamy.duckdns.org/webhook/stock'   // حط هنا رابط n8n Webhook. لو فاضي الصفحة هتشتغل في الوضع التجريبي
+  API_URL: 'https://n8n-shamy.duckdns.org/webhook/stock',
+  API_TOKEN: '8d480f37-5b5d-4ee1-93f3-2c7582dff67ac8f1e19c-fedb-4c03-83d6-6fa363b2e465'
 };
 
 const ICONS = {'تمور':'🌴','عسل نحل':'🍯','زيت زيتون':'🫒','مخللات':'🥒','مربيات وحلاوة':'🍓','صوصات':'🌶️','منتجات الألبان':'🧀','لحوم ودواجن':'🥩','أسماك ومأكولات بحرية':'🦐'};
@@ -176,7 +177,7 @@ async function send(payload, onOk){
   if(!CONFIG.API_URL){ onOk(); toast('وضع تجريبي: مفيش إرسال للشيت'); return; }
   try{
     const r = await fetch(CONFIG.API_URL, {
-      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...payload, token: CONFIG.API_TOKEN })
     });
     const d = await r.json().catch(()=>({}));
     if(!r.ok || d.ok===false) throw new Error(d.error || 'فشل الإرسال');
