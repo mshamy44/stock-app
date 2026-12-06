@@ -215,6 +215,7 @@ async function send(payload, onOk){
     });
     const d = await r.json().catch(()=>({}));
     if(!r.ok || d.ok===false) throw new Error(d.error || 'فشل الإرسال');
+    await new Promise(r => setTimeout(r, 1500));
     await loadProducts();
     onOk(d);
   }catch(e){
