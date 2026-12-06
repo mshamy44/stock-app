@@ -215,8 +215,8 @@ async function send(payload, onOk){
     });
     const d = await r.json().catch(()=>({}));
     if(!r.ok || d.ok===false) throw new Error(d.error || 'فشل الإرسال');
-    onOk(d);
     await loadProducts();
+    onOk(d);
   }catch(e){
     toast('حصلت مشكلة: ' + (e.message || ''));
   }
