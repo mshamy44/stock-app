@@ -82,6 +82,8 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
 .receipt th{border-bottom:1px solid #000}
 .receipt .rc-total{font-weight:800;font-size:15px;margin-top:8px;border-top:1px dashed #000;padding-top:6px;display:flex;justify-content:space-between}
 .receipt .rc-foot{text-align:center;margin-top:10px;font-size:12px}
+.receipt .rc-credit{text-align:center;font-size:9px;color:#777;margin-top:4px}
+.site-credit{text-align:center;font-size:11px;color:var(--muted);padding:18px 10px 4px;opacity:.85}
 @page{size:80mm auto;margin:3mm}
 @media print{
   body *{visibility:hidden}
@@ -105,6 +107,7 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="content"></main>
+<div class="site-credit" id="siteCredit"></div>
 <div class="cartbar" id="cartbar" onclick="openCart()"><span id="cartCount"></span><b id="cartTotal"></b></div>
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()"><div class="sheet" id="modal"></div></div>
 <div class="toast" id="toast"></div>
@@ -116,7 +119,8 @@ const CONFIG = window.APP_CONFIG || { API_URL: '', API_TOKEN: '' };
 const SHOP = {
   name: 'اسم المحل',           // هيظهر في أعلى الفاتورة
   address: 'العنوان',
-  phone: 'رقم التليفون'
+  phone: 'رقم التليفون',
+  credit: 'Mahmoud Elshamy'   // اكتب الاسم اللي عايزه (مثلاً Mshamy)
 };
 
 const ICONS = {'تمور':'🌴','عسل نحل':'🍯','زيت زيتون':'🫒','مخللات':'🥒','مربيات وحلاوة':'🍓','صوصات':'🌶️','منتجات الألبان':'🧀','لحوم ودواجن':'🥩','أسماك ومأكولات بحرية':'🦐'};
@@ -400,6 +404,7 @@ function showReceipt(payload, invoice){
       <div class="rc-total"><span>الإجمالي</span><span>${payload.total} ج</span></div>
       <div style="margin-top:6px">طريقة الدفع: ${esc(payload.payment)}</div>
       <div class="rc-foot">شكراً لزيارتكم 🙏</div>
+      <div class="rc-credit">${esc(SHOP.credit)}</div>
     </div>
     <button class="btn no-print" onclick="window.print()">🖨️ طباعة الفاتورة</button>
     <button class="btn ghost no-print" onclick="closeModal()">إغلاق</button>`);
@@ -504,6 +509,7 @@ async function saveAdd(){
 }
 
 /* ====== بدء ====== */
+$('siteCredit').textContent = SHOP.credit;
 renderTabs();
 loadProducts();
 </script>
