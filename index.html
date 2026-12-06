@@ -71,6 +71,25 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
 .toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-150%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:14px;z-index:60;transition:transform .35s;max-width:90%;text-align:center;font-weight:600}
 .toast.show{transform:translate(-50%,0)}
 .hidden{display:none!important}
+
+/* ===== فاتورة الطباعة ===== */
+.receipt{background:#fff;color:#000;width:100%;max-width:300px;margin:0 auto;padding:12px;border:1px dashed #999;font-family:Cairo,Tahoma,sans-serif;font-size:13px}
+.receipt .rc-head{text-align:center;margin-bottom:8px}
+.receipt .rc-head b{font-size:17px}
+.receipt .rc-meta{text-align:center;margin-bottom:8px;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0}
+.receipt table{width:100%;border-collapse:collapse}
+.receipt th,.receipt td{padding:3px 0;text-align:right;font-size:12px}
+.receipt th{border-bottom:1px solid #000}
+.receipt .rc-total{font-weight:800;font-size:15px;margin-top:8px;border-top:1px dashed #000;padding-top:6px;display:flex;justify-content:space-between}
+.receipt .rc-foot{text-align:center;margin-top:10px;font-size:12px}
+@page{size:80mm auto;margin:3mm}
+@media print{
+  body *{visibility:hidden}
+  #receipt,#receipt *{visibility:visible}
+  #receipt{position:absolute;left:0;top:0;width:80mm;max-width:80mm;border:none;padding:0}
+  .no-print{display:none!important}
+}
+
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -90,24 +109,29 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
 <div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()"><div class="sheet" id="modal"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="config.js"></script>
 <script>
-/* ====== الإعدادات ====== */
-const CONFIG = {
-  API_URL: 'https://n8n-shamy.duckdns.org/webhook/stock',
-  API_TOKEN: '8d480f37-5b5d-4ee1-93f3-2c7582dff67ac8f1e19c-fedb-4c03-83d6-6fa363b2e465'
+/* ====== الإعدادات (عدّلها هنا) ====== */
+const CONFIG = window.APP_CONFIG || { API_URL: '', API_TOKEN: '' };
+const SHOP = {
+  name: 'اسم المحل',           // هيظهر في أعلى الفاتورة
+  address: 'العنوان',
+  phone: 'رقم التليفون'
 };
 
 const ICONS = {'تمور':'🌴','عسل نحل':'🍯','زيت زيتون':'🫒','مخللات':'🥒','مربيات وحلاوة':'🍓','صوصات':'🌶️','منتجات الألبان':'🧀','لحوم ودواجن':'🥩','أسماك ومأكولات بحرية':'🦐'};
 const PALETTE = ['#E08E0B','#2E7D5B','#B5523B','#8C5A2B','#D9644A','#C0392B','#E9A23B','#5C8D4A','#7A4E2D','#3F7CAC'];
 const UNITS = ['كيلو','نص كيلو','ربع كيلو','400 جرام','500 جرام','800 جرام','لتر','نص لتر','ربع لتر','250 مل','علبة 500 جرام','علبة 1 كيلو','طبق'];
 const MODES = {sale:'بيع', receipt:'وارد', edit:'تعديل', add:'إضافة'};
+const PAY_METHODS = ['نقدي','محفظة','انستا باي','فيزا'];
 const FIELDS = [['name','اسم المنتج'],['unit','الوحدة'],['price','السعر'],['qty','الكمية الموجودة'],['min','الحد الأدنى'],['status','الحالة']];
 
 const DEMO = [
-  {product_id:'DT-001',name:'تمر السكري القصيم 1 كيلو',category:'تمور',unit:'1 كيلو',price:150,qty:12,min:5,status:'نشط'},
-  {product_id:'DT-002',name:'تمر الوادي نص جاف 500 جرام',category:'تمور',unit:'500 جرام',price:55,qty:8,min:5,status:'نشط'},
-  {product_id:'HN-001',name:'عسل نحل برسيم كيلو',category:'عسل نحل',unit:'كيلو',price:230,qty:4,min:5,status:'نشط'},
-  {product_id:'HN-002',name:'عسل سدر جبلي كيلو',category:'عسل نحل',unit:'كيلو',price:1150,qty:2,min:2,status:'نشط'},
+  {product_id:'DT-001',name:'تمر السكري القصيم 500 جرام',category:'تمور',unit:'500 جرام',price:175,qty:24,min:5,status:'نشط'},
+  {product_id:'DT-002',name:'تمر السكري القصيم 1 كيلو',category:'تمور',unit:'1 كيلو',price:165,qty:58,min:10,status:'نشط'},
+  {product_id:'DT-003',name:'تمر الوادي نص جاف 1 كيلو',category:'تمور',unit:'1 كيلو',price:185,qty:15,min:5,status:'نشط'},
+  {product_id:'HN-001',name:'عسل نحل برسيم نص كيلو',category:'عسل نحل',unit:'نص كيلو',price:985,qty:31,min:15,status:'نشط'},
+  {product_id:'HN-002',name:'عسل نحل برسيم كيلو',category:'عسل نحل',unit:'كيلو',price:185,qty:60,min:10,status:'نشط'},
   {product_id:'OL-001',name:'زيت زيتون بكر لتر',category:'زيت زيتون',unit:'لتر',price:700,qty:0,min:3,status:'نشط'},
   {product_id:'PK-001',name:'مخلل مشكل علبة 1 كيلو',category:'مخللات',unit:'علبة 1 كيلو',price:55,qty:20,min:5,status:'نشط'},
   {product_id:'JM-001',name:'مربى فراولة 1 كيلو',category:'مربيات وحلاوة',unit:'1 كيلو',price:80,qty:9,min:4,status:'نشط'},
@@ -115,7 +139,7 @@ const DEMO = [
   {product_id:'DR-001',name:'سمنة جاموسي 1 كيلو',category:'منتجات الألبان',unit:'1 كيلو',price:300,qty:6,min:3,status:'نشط'},
   {product_id:'MT-001',name:'كفتة مشوية على الفحم 400 جرام',category:'لحوم ودواجن',unit:'400 جرام',price:135,qty:10,min:4,status:'نشط'},
   {product_id:'FS-001',name:'فيليه باسا أبيض 800 جرام',category:'أسماك ومأكولات بحرية',unit:'800 جرام',price:180,qty:3,min:2,status:'نشط'},
-  {product_id:'DT-003',name:'تمر ناشف 1 كيلو',category:'تمور',unit:'1 كيلو',price:70,qty:0,min:3,status:'متوقف'}
+  {product_id:'DT-016',name:'تمر صقعي 500 جرام',category:'تمور',unit:'500 جرام',price:180,qty:0,min:5,status:'متوقف'}
 ];
 
 /* ====== الحالة ====== */
@@ -126,7 +150,6 @@ let catList = [];
 let cart = {};
 let editing = null;
 let payMethod = 'نقدي';
-const PAY_METHODS = ['نقدي','محفظة','انستا باي','فيزا'];
 
 /* ====== أدوات ====== */
 const $ = id => document.getElementById(id);
@@ -173,15 +196,22 @@ async function loadProducts(){
   render();
 }
 
+// يرجّع الرد من n8n (فيه invoice) عشان الفاتورة تبقى بنفس الرقم
 async function send(payload, onOk){
-  if(!CONFIG.API_URL){ onOk(); toast('وضع تجريبي: مفيش إرسال للشيت'); return; }
+  if(!CONFIG.API_URL){
+    onOk({invoice:'DEMO-' + Date.now().toString().slice(-6)});
+    toast('وضع تجريبي: مفيش إرسال للشيت');
+    return;
+  }
   try{
     const r = await fetch(CONFIG.API_URL, {
-      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...payload, token: CONFIG.API_TOKEN })
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ ...payload, token: CONFIG.API_TOKEN })
     });
     const d = await r.json().catch(()=>({}));
     if(!r.ok || d.ok===false) throw new Error(d.error || 'فشل الإرسال');
-    onOk();
+    onOk(d);
     await loadProducts();
   }catch(e){
     toast('حصلت مشكلة: ' + (e.message || ''));
@@ -206,7 +236,6 @@ function render(){
   if(!cat) return renderCats();
   renderProducts();
 }
-
 function visibleProducts(){
   return products.filter(p => mode==='edit' ? true : p.status!=='متوقف');
 }
@@ -304,12 +333,15 @@ function openCart(){
         <button onclick="step('${p.id}',1);openCart()">+</button>
       </div>
     </div>`).join('');
+  const payHTML = isSale ? `
+    <label>طريقة الدفع</label>
+    <div class="pays">${PAY_METHODS.map(p=>`<button class="pay ${payMethod===p?'on':''}" onclick="setPay('${p}')">${p}</button>`).join('')}</div>
+    <div class="total"><span>الإجمالي</span><span>${total} ج</span></div>` :
+    `<label>رقم الفاتورة الورق (اختياري)</label><input id="invNo" placeholder="مثال: 0245">`;
   openModal(`
     <h2>${isSale?'تأكيد البيع':'تأكيد الوارد'}</h2>
     ${lines}
-    ${isSale ? `<label>طريقة الدفع</label>
-      <div class="pays">${PAY_METHODS.map(p=>`<button class="pay ${payMethod===p?'on':''}" onclick="setPay('${p}')">${p}</button>`).join('')}</div>
-      <div class="total"><span>الإجمالي</span><span>${total} ج</span></div>` : `<label>رقم الفاتورة الورق (اختياري)</label><input id="invNo" placeholder="مثال: 0245">`}
+    ${payHTML}
     <button class="btn" onclick="submitCart()">${isSale?'سجّل البيع':'سجّل الوارد'}</button>
     <button class="btn ghost" onclick="closeModal()">رجوع</button>`);
 }
@@ -326,10 +358,51 @@ async function submitCart(){
     total,
     items: items.map(({product:p,qty}) => ({product_id:p.id, name:p.name, qty, price:p.price}))
   };
-  await send(payload, ()=>{
-    cart = {}; payMethod = 'نقدي'; closeModal();
-    toast(mode==='sale' ? 'تم تسجيل البيع ✅' : 'تم تسجيل الوارد ✅');
+  await send(payload, (resp)=>{
+    if(mode==='sale'){
+      showReceipt(payload, resp.invoice || '—');
+    }else{
+      closeModal();
+      toast('تم تسجيل الوارد ✅');
+    }
+    cart = {}; payMethod = 'نقدي';
+    updateCartBar();
   });
+}
+
+/* ====== فاتورة الطباعة ====== */
+function showReceipt(payload, invoice){
+  const when = new Date(payload.createdAt);
+  const date = when.toLocaleDateString('ar-EG');
+  const time = when.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  const rows = payload.items.map(it => `
+    <tr>
+      <td>${esc(it.name)}</td>
+      <td>${it.qty}</td>
+      <td>${it.price}</td>
+      <td>${it.qty*it.price}</td>
+    </tr>`).join('');
+  openModal(`
+    <div id="receipt" class="receipt">
+      <div class="rc-head">
+        <b>${esc(SHOP.name)}</b><br>
+        <small>${esc(SHOP.address)}</small><br>
+        <small>${esc(SHOP.phone)}</small>
+      </div>
+      <div class="rc-meta">
+        فاتورة رقم: <b>${esc(invoice)}</b><br>
+        ${date} - ${time}
+      </div>
+      <table>
+        <thead><tr><th>الصنف</th><th>ك</th><th>سعر</th><th>إجمالي</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="rc-total"><span>الإجمالي</span><span>${payload.total} ج</span></div>
+      <div style="margin-top:6px">طريقة الدفع: ${esc(payload.payment)}</div>
+      <div class="rc-foot">شكراً لزيارتكم 🙏</div>
+    </div>
+    <button class="btn no-print" onclick="window.print()">🖨️ طباعة الفاتورة</button>
+    <button class="btn ghost no-print" onclick="closeModal()">إغلاق</button>`);
 }
 
 /* ====== تعديل منتج ====== */
