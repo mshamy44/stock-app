@@ -92,6 +92,45 @@ input:focus,select:focus{outline:none;border-color:var(--honey);box-shadow:0 0 0
   .no-print{display:none!important}
 }
 
+
+/* ===== التقارير ===== */
+.rep-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.rep-head h2{font-size:20px}
+.rep-date{font-size:13px;color:var(--muted);background:#fff;border:1px solid var(--line);padding:4px 10px;border-radius:99px}
+.rep-note{background:#E6F4EC;color:#1d5c41;border-radius:12px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+.rep-note.warn{background:#FDE7B7;color:#7a4a00}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{border-radius:18px;padding:14px;color:#fff;box-shadow:var(--shadow);animation:pop .4s both}
+.kpi span{display:block;font-size:12px;opacity:.9}
+.kpi b{font-size:22px;font-weight:800}
+.k1{background:linear-gradient(135deg,#2E7D5B,#4aa37c)}
+.k2{background:linear-gradient(135deg,#E08E0B,#f0ab3c)}
+.k3{background:linear-gradient(135deg,#C0392B,#e0604f)}
+.k4{background:linear-gradient(135deg,#B9770E,#d69b2d)}
+.rep-grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:700px){.rep-grid{grid-template-columns:1fr 1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 4px 12px -8px rgba(59,42,26,.3)}
+.card h3{font-size:15px;margin-bottom:10px}
+.barrow{display:grid;grid-template-columns:90px 1fr 70px;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+.barrow .tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barrow b{text-align:left}
+.track{height:10px;background:#F3EDE2;border-radius:99px;overflow:hidden}
+.fill{display:block;height:100%;background:linear-gradient(90deg,var(--honey),#f0ab3c);border-radius:99px;transition:width .6s cubic-bezier(.2,.9,.3,1)}
+.filters{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;transition:.2s}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tablewrap{overflow-x:auto}
+.rtable{width:100%;border-collapse:collapse;font-size:13px;min-width:460px}
+.rtable th,.rtable td{padding:9px 6px;border-bottom:1px solid #f1e6cf;text-align:right}
+.rtable th{color:var(--muted);font-weight:600;font-size:12px}
+.st{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:700}
+.st.ok{background:#DDF2E6;color:#1d5c41}
+.st.low{background:#FDE7B7;color:#7a4a00}
+.st.out{background:#F8D7D2;color:#A93226}
+.st.stopped{background:#E5E5E5;color:#555}
+
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -126,7 +165,7 @@ const SHOP = {
 const ICONS = {'تمور':'🌴','عسل نحل':'🍯','زيت زيتون':'🫒','مخللات':'🥒','مربيات وحلاوة':'🍓','صوصات':'🌶️','منتجات الألبان':'🧀','لحوم ودواجن':'🥩','أسماك ومأكولات بحرية':'🦐'};
 const PALETTE = ['#E08E0B','#2E7D5B','#B5523B','#8C5A2B','#D9644A','#C0392B','#E9A23B','#5C8D4A','#7A4E2D','#3F7CAC'];
 const UNITS = ['كيلو','نص كيلو','ربع كيلو','400 جرام','500 جرام','800 جرام','لتر','نص لتر','ربع لتر','250 مل','علبة 500 جرام','علبة 1 كيلو','طبق'];
-const MODES = {sale:'بيع', receipt:'وارد', edit:'تعديل', add:'إضافة'};
+const MODES = {sale:'بيع', receipt:'وارد', edit:'تعديل', add:'إضافة', report:'التقارير'};
 const PAY_METHODS = ['نقدي','محفظة','انستا باي','فيزا'];
 const FIELDS = [['name','اسم المنتج'],['unit','الوحدة'],['price','السعر'],['qty','الكمية الموجودة'],['min','الحد الأدنى'],['status','الحالة']];
 
@@ -154,6 +193,8 @@ let catList = [];
 let cart = {};
 let editing = null;
 let payMethod = 'نقدي';
+let sales = [];
+let salesError = false;
 
 /* ====== أدوات ====== */
 const $ = id => document.getElementById(id);
@@ -185,6 +226,7 @@ async function loadProducts(){
   if(!CONFIG.API_URL){
     products = DEMO.map(norm);
     setStatus('وضع تجريبي');
+    if(mode==='report') await loadSales();
     render(); return;
   }
   try{
@@ -197,6 +239,7 @@ async function loadProducts(){
     setStatus('غير متصل ❌');
     toast('تعذر تحميل المنتجات');
   }
+  if(mode==='report') await loadSales();
   render();
 }
 
@@ -215,8 +258,8 @@ async function send(payload, onOk){
     });
     const d = await r.json().catch(()=>({}));
     if(!r.ok || d.ok===false) throw new Error(d.error || 'فشل الإرسال');
-    await loadProducts();
     onOk(d);
+    await loadProducts();
   }catch(e){
     toast('حصلت مشكلة: ' + (e.message || ''));
   }
@@ -232,16 +275,18 @@ function setMode(m){
   if(Object.keys(cart).length && !confirm('فيه أصناف في السلة هتتمسح. متأكد؟')) return;
   mode = m; cat = null; cart = {}; window._q = '';
   render();
+  if(m==='report') loadSales().then(()=>{ if(mode==='report') renderReports(); });
 }
 function render(){
   renderTabs();
   updateCartBar();
   if(mode==='add') return renderAdd();
+  if(mode==='report') return renderReports();
   if(!cat) return renderCats();
   renderProducts();
 }
 function visibleProducts(){
-  return products.filter(p => mode==='edit' ? true : p.status!=='متوقف');
+  return products.filter(p => (mode==='edit'||mode==='report') ? true : p.status!=='متوقف');
 }
 
 /* ====== الأقسام ====== */
@@ -320,7 +365,7 @@ function cartTotals(){
 function updateCartBar(){
   const bar = $('cartbar');
   const {items,count,total} = cartTotals();
-  if(!items.length || mode==='edit' || mode==='add'){ bar.classList.remove('show'); return; }
+  if(!items.length || mode==='edit' || mode==='add' || mode==='report'){ bar.classList.remove('show'); return; }
   $('cartCount').textContent = `🛒 ${count} طبق (${items.length} صنف)`;
   $('cartTotal').textContent = mode==='sale' ? `${total} ج ←` : 'تأكيد الوارد ←';
   bar.classList.add('show');
@@ -506,6 +551,166 @@ async function saveAdd(){
     toast('اسم المنتج والتصنيف والسعر مطلوبين'); return;
   }
   await send({action:'add', product}, ()=>{ toast('اتضاف المنتج ✅'); });
+}
+
+
+/* ====== التقارير ====== */
+const todayCairo = () => new Date().toLocaleDateString('en-GB', {timeZone:'Africa/Cairo'});
+
+function normSale(r){
+  return {
+    invoice: String(r['رقم الفاتورة'] ?? r.invoice ?? ''),
+    date:    String(r['التاريخ'] ?? r.date ?? ''),
+    time:    String(r['الوقت'] ?? r.time ?? ''),
+    product_id: String(r['product_id'] ?? r.product_id ?? ''),
+    name:    String(r['اسم المنتج'] ?? r.name ?? ''),
+    qty:     Number(r['الكمية'] ?? r.qty ?? 0),
+    price:   Number(r['سعر الوحدة'] ?? r.price ?? 0),
+    total:   Number(r['الاجمالي'] ?? r.total ?? 0),
+    payment: String(r['طريقة الدفع'] ?? r.payment ?? '')
+  };
+}
+
+function demoSales(){
+  const d = todayCairo();
+  const mk = (inv, t, id, qty, pay) => {
+    const p = DEMO.find(x => x.product_id === id) || {};
+    return normSale({'رقم الفاتورة':inv,'التاريخ':d,'الوقت':t,'product_id':id,'اسم المنتج':p.name,
+      'الكمية':qty,'سعر الوحدة':p.price,'الاجمالي':qty*p.price,'طريقة الدفع':pay});
+  };
+  return [
+    mk('DEMO-1','10:12','DT-002',2,'نقدي'), mk('DEMO-1','10:12','HN-002',1,'نقدي'),
+    mk('DEMO-2','11:40','MT-001',3,'فيزا'), mk('DEMO-3','13:05','JM-001',2,'انستا باي'),
+    mk('DEMO-4','18:20','PK-001',1,'محفظة')
+  ];
+}
+
+async function loadSales(){
+  salesError = false;
+  if(!CONFIG.API_URL){ sales = demoSales(); return; }
+  try{
+    const r = await fetch(CONFIG.API_URL + '?action=sales');
+    if(!r.ok) throw new Error('bad status');
+    const d = await r.json();
+    sales = d.map(normSale).filter(s => s.invoice);
+  }catch(e){
+    sales = [];
+    salesError = true;
+  }
+}
+
+function setRF(k){ window._rf = k; renderReports(); }
+
+function renderReports(){
+  const rf = window._rf || 'all';
+  const rq = window._rq || '';
+  const today = todayCairo();
+  const ts = sales.filter(s => s.date === today);
+  const revenue = ts.reduce((a,s) => a + s.total, 0);
+  const invoices = new Set(ts.map(s => s.invoice)).size;
+  const pays = PAY_METHODS.map(p => ({p, v: ts.filter(s => s.payment === p).reduce((a,s) => a + s.total, 0)}));
+  const maxPay = Math.max(1, ...pays.map(x => x.v));
+
+  const active = products.filter(p => p.status === 'نشط');
+  const out = active.filter(p => p.qty <= 0).length;
+  const low = active.filter(p => p.qty > 0 && p.qty <= p.min).length;
+
+  const byName = {};
+  ts.forEach(s => { byName[s.name] = (byName[s.name] || 0) + s.qty; });
+  const top = Object.entries(byName).sort((a,b) => b[1] - a[1]).slice(0,5);
+  const maxTop = Math.max(1, ...top.map(x => x[1]));
+
+  const seen = new Set();
+  const recent = [];
+  for(let i = sales.length - 1; i >= 0 && recent.length < 10; i--){
+    const s = sales[i];
+    if(seen.has(s.invoice)) continue;
+    seen.add(s.invoice);
+    const total = sales.filter(x => x.invoice === s.invoice).reduce((a,x) => a + x.total, 0);
+    recent.push({invoice:s.invoice, date:s.date, time:s.time, payment:s.payment, total});
+  }
+
+  $('content').innerHTML = `
+    <div class="rep-head"><h2>📊 التقارير</h2><span class="rep-date">${today}</span></div>
+    ${CONFIG.API_URL ? '' : '<div class="rep-note">🧪 وضع تجريبي: الأرقام دي وهمية</div>'}
+    ${salesError ? '<div class="rep-note warn">الفواتير مش متوصلة بعد. محتاج فرع ?action=sales في n8n</div>' : ''}
+
+    <div class="kpis">
+      <div class="kpi k1"><span>إجمالي اليوم</span><b>${revenue.toFixed(0)} ج</b></div>
+      <div class="kpi k2"><span>عدد الفواتير</span><b>${invoices}</b></div>
+      <div class="kpi k3"><span>خلص من المخزون</span><b>${out}</b></div>
+      <div class="kpi k4"><span>قرّبت تخلص</span><b>${low}</b></div>
+    </div>
+
+    <div class="rep-grid">
+      <div class="card">
+        <h3>طرق الدفع اليوم</h3>
+        ${pays.map(x => `
+          <div class="barrow">
+            <span>${x.p}</span>
+            <div class="track"><i class="fill" style="width:${x.v / maxPay * 100}%"></i></div>
+            <b>${x.v.toFixed(0)} ج</b>
+          </div>`).join('')}
+      </div>
+      <div class="card">
+        <h3>الأكتر مبيعاً اليوم</h3>
+        ${top.length ? top.map(([n,q]) => `
+          <div class="barrow">
+            <span class="tn">${esc(n)}</span>
+            <div class="track"><i class="fill" style="width:${q / maxTop * 100}%"></i></div>
+            <b>${q}</b>
+          </div>`).join('') : '<div class="empty">مفيش بيع النهارده</div>'}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="filters">
+        <div class="chips">
+          ${[['all','الكل'],['low','قربت تخلص'],['out','خلص'],['stopped','متوقف']].map(([k,l]) =>
+            `<button class="chip ${rf===k?'on':''}" onclick="setRF('${k}')">${l}</button>`).join('')}
+        </div>
+        <input class="search" placeholder="🔎 ابحث باسم المنتج" value="${esc(rq)}" oninput="window._rq=this.value;drawReportTable()">
+      </div>
+      <div class="tablewrap"><table class="rtable" id="rtable"></table></div>
+    </div>
+
+    <div class="card">
+      <h3>آخر الفواتير</h3>
+      ${recent.length ? `
+        <div class="tablewrap"><table class="rtable">
+          <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>الوقت</th><th>الدفع</th><th>الإجمالي</th></tr></thead>
+          <tbody>${recent.map(r => `
+            <tr><td>${esc(r.invoice)}</td><td>${esc(r.date)}</td><td>${esc(r.time)}</td>
+            <td>${esc(r.payment)}</td><td><b>${r.total.toFixed(0)} ج</b></td></tr>`).join('')}
+          </tbody>
+        </table></div>` : '<div class="empty">مفيش فواتير لسه</div>'}
+    </div>`;
+  drawReportTable();
+}
+
+function drawReportTable(){
+  const rf = window._rf || 'all';
+  const q = (window._rq || '').trim();
+  let list = products.filter(p => {
+    if(rf === 'stopped') return p.status === 'متوقف';
+    if(rf === 'out') return p.status !== 'متوقف' && p.qty <= 0;
+    if(rf === 'low') return p.status !== 'متوقف' && p.qty > 0 && p.qty <= p.min;
+    return true;
+  });
+  if(q) list = list.filter(p => p.name.includes(q));
+
+  const stat = p => p.status === 'متوقف' ? ['stopped','متوقف']
+                  : p.qty <= 0 ? ['out','خلص']
+                  : p.qty <= p.min ? ['low','قربت تخلص']
+                  : ['ok','تمام'];
+
+  const body = list.length
+    ? list.map(p => { const [c,l] = stat(p); return `
+        <tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td><b>${p.qty}</b></td>
+        <td>${p.min}</td><td><span class="st ${c}">${l}</span></td></tr>`; }).join('')
+    : '<tr><td colspan="5" class="empty">مفيش نتايج</td></tr>';
+
+  $('rtable').innerHTML = `<thead><tr><th>المنتج</th><th>التصنيف</th><th>الكمية</th><th>الحد</th><th>الحالة</th></tr></thead><tbody>${body}</tbody>`;
 }
 
 /* ====== بدء ====== */
